@@ -318,15 +318,14 @@ export function App() {
           <button
             type="button"
             onClick={() => setOwnerSheetOpen(true)}
-            className="flex items-center gap-1.5 min-w-0 cursor-pointer active:opacity-75 transition"
+            className="flex items-center gap-2 min-w-0 cursor-pointer active:opacity-75 transition"
             aria-label="สลับแผนกหรือเปลี่ยนเจ้าของเครื่อง"
           >
-            <span
-              className="w-6 h-6 rounded-[9px] flex items-center justify-center shrink-0"
-              style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
-            >
-              <DeptIcon className="w-3.5 h-3.5" />
-            </span>
+            <img
+              src="./icon-192.png"
+              alt="ตารางเวร"
+              className="w-7 h-7 rounded-[9px] shrink-0 object-cover border border-black/5 shadow-xs bg-white"
+            />
             <span
               className="text-xs font-semibold truncate"
               style={{ color: 'var(--text-secondary)' }}

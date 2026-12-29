@@ -1,0 +1,24 @@
+{
+  "name": "ตารางเวร · โรงพยาบาลไม้แก่น",
+  "short_name": "ตารางเวร",
+  "description": "ตารางเวรปฏิบัติงาน แผนก XRAY และ LAB โรงพยาบาลไม้แก่น",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F5F5F8",
+  "theme_color": "#FF5A3C",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
