@@ -29,8 +29,8 @@ export const RecapView: React.FC<RecapViewProps> = ({
   const totalNormal = visibleStaff.reduce((acc, s) => acc + s.normalShifts, 0)
   const totalOT = visibleStaff.reduce((acc, s) => acc + s.otShifts, 0)
 
-  // Shift distribution breakdown sorted by highest count
-  const breakdownItems = roster.shiftColumns
+  // Shift distribution breakdown grouped by (isOT, timeRange)
+  const rawItems = roster.shiftColumns
     .map((code) => {
       const count = selectedStaffId
         ? visibleStaff.reduce((acc, s) => acc + (s.counts[code] || 0), 0)
@@ -40,13 +40,68 @@ export const RecapView: React.FC<RecapViewProps> = ({
         code,
         count,
         timeRange: legend?.timeRange || '',
-        isOT: legend?.isOT ?? (code === 'ช' || code === 'ปกติ' ? false : /x\d|\*|\+|ot/i.test(code)),
+        isOT:
+          legend?.isOT ??
+          (code === 'ช' || code === 'ปกติ' ? false : /x\d|\*|\+|ot/i.test(code)),
       }
     })
     .filter((item) => item.count > 0)
-    .sort((a, b) => b.count - a.count)
 
-  const maxBreakdown = Math.max(1, ...breakdownItems.map((b) => b.count))
+  const groupedMap = new Map<
+    string,
+    {
+      key: string
+      totalCount: number
+      isOT: boolean
+      timeRange: string
+      codes: { code: string; count: number }[]
+    }
+  >()
+
+  for (const item of rawItems) {
+    const normTime = item.timeRange.replace(/\s+/g, ' ').trim()
+    const key = normTime
+      ? `${item.isOT ? 'OT' : 'NORMAL'}|${normTime}`
+      : `${item.isOT ? 'OT' : 'NORMAL'}|${item.code}`
+    const existing = groupedMap.get(key)
+    if (existing) {
+      existing.totalCount += item.count
+      existing.codes.push({ code: item.code, count: item.count })
+    } else {
+      groupedMap.set(key, {
+        key,
+        totalCount: item.count,
+        isOT: item.isOT,
+        timeRange: normTime,
+        codes: [{ code: item.code, count: item.count }],
+      })
+    }
+  }
+
+  const breakdownGroups = Array.from(groupedMap.values())
+    .map((g) => {
+      const sortedCodes = [...g.codes].sort((a, b) => b.count - a.count)
+      const representativeCode = sortedCodes[0].code
+      let groupLabel = representativeCode
+      if (sortedCodes.length > 1) {
+        const allMorning = sortedCodes.every((c) => c.code.startsWith('ช'))
+        const allAfternoon = sortedCodes.every((c) => c.code.startsWith('บ'))
+        const allNight = sortedCodes.every((c) => c.code.startsWith('ด'))
+        if (allMorning) groupLabel = g.isOT ? 'OT เช้า' : 'เวรเช้า'
+        else if (allAfternoon) groupLabel = g.isOT ? 'OT บ่าย' : 'เวรบ่าย'
+        else if (allNight) groupLabel = g.isOT ? 'OT ดึก' : 'เวรดึก'
+        else groupLabel = g.isOT ? 'เวร OT' : 'เวรปกติ'
+      }
+      return {
+        ...g,
+        codes: sortedCodes,
+        representativeCode,
+        groupLabel,
+      }
+    })
+    .sort((a, b) => b.totalCount - a.totalCount)
+
+  const maxBreakdown = Math.max(1, ...breakdownGroups.map((b) => b.totalCount))
 
   return (
     <div className="space-y-3.5">
@@ -123,20 +178,30 @@ export const RecapView: React.FC<RecapViewProps> = ({
           </span>
         </div>
 
-        <div className="space-y-2.5">
-          {breakdownItems.map((item, idx) => {
-            const style = getShiftStyle(item.code, false, item.isOT)
-            const pct = Math.max(8, Math.round((item.count / maxBreakdown) * 100))
+        <div className="space-y-3">
+          {breakdownGroups.map((item, idx) => {
+            const style = getShiftStyle(item.representativeCode, false, item.isOT)
+            const pct = Math.max(8, Math.round((item.totalCount / maxBreakdown) * 100))
             return (
-              <div key={item.code} className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2">
-                    <ShiftBadge code={item.code} isOT={item.isOT} theme={theme} size="xs" />
-                    <span style={{ color: 'var(--text-secondary)' }} className="text-xs">
+              <div key={item.key} className="space-y-1">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <ShiftBadge
+                      code={item.groupLabel}
+                      isOT={item.isOT}
+                      theme={theme}
+                      size="xs"
+                    />
+                    <span
+                      style={{ color: 'var(--text-secondary)' }}
+                      className="text-xs truncate tabular-nums"
+                    >
                       {item.timeRange || (item.isOT ? 'เวร OT' : 'เวรปกติ')}
                     </span>
                   </div>
-                  <span className="font-bold tabular-nums">{item.count} เวร</span>
+                  <span className="font-bold tabular-nums shrink-0">
+                    {item.totalCount} เวร
+                  </span>
                 </div>
                 <div
                   className="h-2.5 rounded-full overflow-hidden"
@@ -155,6 +220,15 @@ export const RecapView: React.FC<RecapViewProps> = ({
                     style={{ backgroundColor: style.dot }}
                   />
                 </div>
+                {item.codes.length > 1 && (
+                  <div
+                    className="text-[0.6875rem] leading-tight tabular-nums pt-0.5"
+                    style={{ color: 'var(--text-tertiary)' }}
+                  >
+                    รวมจาก:{' '}
+                    {item.codes.map((c) => `${c.code} ×${c.count}`).join(' · ')}
+                  </div>
+                )}
               </div>
             )
           })}
