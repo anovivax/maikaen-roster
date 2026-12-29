@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronLeft, Info, Trash2, Umbrella, X } from 'lucide-react'
-import type { MonthlyRoster, ThemeMode } from '../types/roster'
+import type { FontScaleMode, MonthlyRoster, ThemeMode } from '../types/roster'
 import { THAI_WEEKDAYS, THAI_WEEKDAYS_FULL } from '../utils/rosterParser'
 import { ShiftBadge } from './ShiftBadge'
 
@@ -11,6 +11,7 @@ interface LeaveSheetProps {
   open: boolean
   roster: MonthlyRoster
   theme: ThemeMode
+  fontScale: FontScaleMode
   defaultStaffId: string | null
   onClose: () => void
   onToggleLeave: (staffId: string, day: number, reason?: string) => void
@@ -20,10 +21,12 @@ export const LeaveSheet: React.FC<LeaveSheetProps> = ({
   open,
   roster,
   theme,
+  fontScale,
   defaultStaffId,
   onClose,
   onToggleLeave,
 }) => {
+  const isScrollable = fontScale !== 'auto'
   const [selectedStaffId, setSelectedStaffId] = useState<string>('')
   const [leaveReason, setLeaveReason] = useState<string>(LEAVE_REASONS[0])
 
@@ -230,11 +233,25 @@ export const LeaveSheet: React.FC<LeaveSheetProps> = ({
                 </div>
               </div>
 
-              {/* Full Monthly Interactive Leave Grid (horizontally scrollable) */}
-              <div className="surface-card rounded-[24px] px-3 py-3.5">
-                <div className="overflow-x-auto overscroll-x-contain -mx-2 px-2 pb-1">
-                  <div className="min-w-[26rem]">
-                    <div className="grid grid-cols-7 gap-1 mb-2">
+              {/* Full Monthly Interactive Leave Grid (scrolls horizontally only on large / extra-large) */}
+              <div
+                className={`surface-card rounded-[24px] ${
+                  isScrollable ? 'px-3 py-3.5' : 'px-2 py-3'
+                }`}
+              >
+                <div
+                  className={
+                    isScrollable
+                      ? 'overflow-x-auto overscroll-x-contain -mx-2 px-2 pb-1'
+                      : 'w-full'
+                  }
+                >
+                  <div className={isScrollable ? 'min-w-[26rem]' : 'w-full'}>
+                    <div
+                      className={`grid grid-cols-7 mb-2 ${
+                        isScrollable ? 'gap-1' : 'gap-0.5'
+                      }`}
+                    >
                       {THAI_WEEKDAYS.map((wd, idx) => (
                         <div
                           key={wd}
@@ -248,9 +265,12 @@ export const LeaveSheet: React.FC<LeaveSheetProps> = ({
                       ))}
                     </div>
 
-                    <div className="grid grid-cols-7 gap-1">
+                    <div className={`grid grid-cols-7 ${isScrollable ? 'gap-1' : 'gap-0.5'}`}>
                       {leadingBlanks.map((b) => (
-                        <div key={`blank-${b}`} className="min-h-[4.25rem]" />
+                        <div
+                          key={`blank-${b}`}
+                          className={isScrollable ? 'min-h-[4.25rem]' : 'min-h-[3.75rem]'}
+                        />
                       ))}
 
                       {roster.dayHeaders.map((dh) => {
@@ -263,7 +283,9 @@ export const LeaveSheet: React.FC<LeaveSheetProps> = ({
                             type="button"
                             whileTap={{ scale: 0.9 }}
                             onClick={() => onToggleLeave(member.id, dh.day, leaveReason)}
-                            className="min-h-[4.25rem] rounded-[13px] p-1 flex flex-col items-center justify-start gap-1 cursor-pointer transition-colors"
+                            className={`rounded-[13px] flex flex-col items-center justify-start gap-1 cursor-pointer transition-colors ${
+                              isScrollable ? 'min-h-[4.25rem] p-1' : 'min-h-[3.75rem] p-0.5'
+                            }`}
                             style={{
                               background: hasLeave
                                 ? theme === 'dark'
@@ -312,12 +334,14 @@ export const LeaveSheet: React.FC<LeaveSheetProps> = ({
                   </div>
                 </div>
 
-                <div
-                  className="text-center text-[0.6875rem] mt-1.5 font-medium"
-                  style={{ color: 'var(--text-tertiary)' }}
-                >
-                  ← เลื่อนซ้าย-ขวาดูได้ →
-                </div>
+                {isScrollable && (
+                  <div
+                    className="text-center text-[0.6875rem] mt-1.5 font-medium"
+                    style={{ color: 'var(--text-tertiary)' }}
+                  >
+                    ← เลื่อนซ้าย-ขวาดูได้ →
+                  </div>
+                )}
               </div>
 
               {/* Current Leave Summary List */}

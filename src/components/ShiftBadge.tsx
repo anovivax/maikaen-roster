@@ -26,7 +26,7 @@ export const ShiftBadge: React.FC<ShiftBadgeProps> = ({
 
   const sizeClasses =
     size === 'xs'
-      ? 'text-[0.6875rem] leading-tight px-1.5 py-[0.18rem] rounded-[0.35rem] font-semibold'
+      ? 'text-[0.65rem] leading-tight px-1 py-[0.16rem] rounded-[0.3125rem] font-semibold'
       : size === 'md'
         ? 'text-xs leading-tight px-2.5 py-1.5 rounded-lg font-semibold'
         : 'text-xs leading-tight px-1.5 py-1 rounded-md font-semibold'

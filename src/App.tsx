@@ -623,6 +623,7 @@ export function App() {
                   selectedDay={selectedDay}
                   todayDay={todayDay}
                   theme={theme}
+                  fontScale={fontScale}
                   onSelectDay={setSelectedDay}
                   onOpenDayDetail={(d) => {
                     setSelectedDay(d)
@@ -756,6 +757,7 @@ export function App() {
             open={leaveSheetOpen}
             roster={activeRoster}
             theme={theme}
+            fontScale={fontScale}
             defaultStaffId={selectedStaffId ?? ownerMember?.id ?? null}
             onClose={() => setLeaveSheetOpen(false)}
             onToggleLeave={handleToggleLeave}

@@ -10,7 +10,12 @@ import {
   Maximize2,
   Umbrella,
 } from 'lucide-react'
-import type { MonthlyRoster, StaffMember, ThemeMode } from '../types/roster'
+import type {
+  FontScaleMode,
+  MonthlyRoster,
+  StaffMember,
+  ThemeMode,
+} from '../types/roster'
 import {
   THAI_WEEKDAYS,
   THAI_WEEKDAYS_FULL,
@@ -26,6 +31,7 @@ interface CalendarViewProps {
   selectedDay: number
   todayDay: number | null
   theme: ThemeMode
+  fontScale: FontScaleMode
   onSelectDay: (day: number) => void
   onOpenDayDetail: (day: number) => void
   onRequestSwap?: (prefill: SwapPrefill) => void
@@ -38,11 +44,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   selectedDay,
   todayDay,
   theme,
+  fontScale,
   onSelectDay,
   onOpenDayDetail,
   onRequestSwap,
   onOpenLeaveManager,
 }) => {
+  const isScrollable = fontScale !== 'auto'
   const selectedStaff: StaffMember | undefined = selectedStaffId
     ? roster.staff.find((s) => s.id === selectedStaffId)
     : undefined
@@ -96,12 +104,22 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       )}
 
       {/* Monthly Calendar Card (Amie 2494043873 + Timepage 2069188930) */}
-      <div className="surface-card rounded-[26px] px-3 py-3.5">
-        {/* Horizontal swipe wrapper so large font sizes never squish cells */}
-        <div className="overflow-x-auto overscroll-x-contain -mx-2 px-2 pb-1">
-          <div className="min-w-[26rem]">
+      <div
+        className={`surface-card rounded-[26px] ${
+          isScrollable ? 'px-3 py-3.5' : 'px-2 py-3'
+        }`}
+      >
+        {/* Only scroll horizontally on large / extra-large font modes */}
+        <div
+          className={
+            isScrollable ? 'overflow-x-auto overscroll-x-contain -mx-2 px-2 pb-1' : 'w-full'
+          }
+        >
+          <div className={isScrollable ? 'min-w-[26rem]' : 'w-full'}>
             {/* Weekday Header Row */}
-            <div className="grid grid-cols-7 gap-1 mb-2">
+            <div
+              className={`grid grid-cols-7 mb-2 ${isScrollable ? 'gap-1' : 'gap-0.5'}`}
+            >
               {THAI_WEEKDAYS.map((wd, idx) => {
                 const isWeekend = idx === 0 || idx === 6
                 return (
@@ -119,9 +137,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             </div>
 
             {/* Days Grid */}
-            <div className="grid grid-cols-7 gap-1">
+            <div className={`grid grid-cols-7 ${isScrollable ? 'gap-1' : 'gap-0.5'}`}>
               {leadingBlanks.map((b) => (
-                <div key={`blank-${b}`} className="min-h-[4.75rem]" />
+                <div
+                  key={`blank-${b}`}
+                  className={isScrollable ? 'min-h-[4.75rem]' : 'min-h-[4.25rem]'}
+                />
               ))}
 
               {roster.dayHeaders.map((dh) => {
@@ -144,7 +165,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     whileTap={{ scale: 0.92 }}
                     onClick={() => onSelectDay(dh.day)}
                     onDoubleClick={() => onOpenDayDetail(dh.day)}
-                    className="relative min-h-[4.75rem] rounded-[14px] p-1 flex flex-col items-center justify-start transition-colors cursor-pointer select-none"
+                    className={`relative rounded-[14px] flex flex-col items-center justify-start transition-colors cursor-pointer select-none ${
+                      isScrollable ? 'min-h-[4.75rem] p-1' : 'min-h-[4.25rem] p-0.5'
+                    }`}
                     style={{
                       background: isSelected
                         ? 'var(--accent-soft)'
@@ -266,13 +289,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           </div>
         </div>
 
-        {/* Subtle swipe hint */}
-        <div
-          className="text-center text-[0.6875rem] mt-1.5 font-medium"
-          style={{ color: 'var(--text-tertiary)' }}
-        >
-          ← เลื่อนซ้าย-ขวาดูได้ →
-        </div>
+        {/* Swipe hint only when horizontal scrolling is enabled */}
+        {isScrollable && (
+          <div
+            className="text-center text-[0.6875rem] mt-1.5 font-medium"
+            style={{ color: 'var(--text-tertiary)' }}
+          >
+            ← เลื่อนซ้าย-ขวาดูได้ →
+          </div>
+        )}
 
         {/* Dynamic Shift Color Legend Strip (adapts to any department) */}
         <div

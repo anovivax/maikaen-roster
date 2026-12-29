@@ -34,9 +34,9 @@ interface OwnerSetupSheetProps {
 }
 
 const FONT_SCALE_OPTIONS: { id: FontScaleMode; label: string; sample: string }[] = [
-  { id: 'auto', label: 'ตามมือถือ', sample: 'ก' },
+  { id: 'auto', label: 'ปกติ', sample: 'ก' },
   { id: 'lg', label: 'ใหญ่', sample: 'ก' },
-  { id: 'xl', label: 'ใหญ่มาก', sample: 'ก' },
+  { id: 'xl', label: 'ใหญ่พิเศษ', sample: 'ก' },
 ]
 
 export const OwnerSetupSheet: React.FC<OwnerSetupSheetProps> = ({
