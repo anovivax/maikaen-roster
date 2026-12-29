@@ -94,16 +94,10 @@ export const MatrixView: React.FC<MatrixViewProps> = ({
                   )
                 })}
                 <th
-                  className="px-2.5 py-2 text-center text-xs font-bold min-w-[52px]"
+                  className="px-3 py-2 text-center text-xs font-bold min-w-[56px]"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   รวม
-                </th>
-                <th
-                  className="px-3 py-2 text-right text-xs font-bold min-w-[82px]"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  จำนวนเงิน
                 </th>
               </tr>
             </thead>
@@ -183,14 +177,11 @@ export const MatrixView: React.FC<MatrixViewProps> = ({
                     )
                   })}
 
-                  <td className="px-2.5 py-2 text-center text-[0.8125rem] font-bold tabular-nums">
-                    {member.totalShifts}
-                  </td>
                   <td
-                    className="px-3 py-2 text-right text-[0.8125rem] font-bold tabular-nums"
+                    className="px-3 py-2 text-center text-[0.8125rem] font-bold tabular-nums"
                     style={{ color: 'var(--accent)' }}
                   >
-                    {member.amountFormatted}
+                    {member.totalShifts}
                   </td>
                 </tr>
               ))}

@@ -1,4 +1,4 @@
-import { SAMPLE_ROSTER_CSV } from '../data/sampleRosterCsv'
+import { SAMPLE_LAB_ROSTER_CSV, SAMPLE_ROSTER_CSV } from '../data/sampleRosterCsv'
 import type {
   DepartmentId,
   DeviceOwner,
@@ -29,6 +29,17 @@ export function sortRosters(rosters: MonthlyRoster[]): MonthlyRoster[] {
 }
 
 export function loadInitialRosters(): MonthlyRoster[] {
+  const sampleXray = parseCsvText(
+    SAMPLE_ROSTER_CSV,
+    'ตารางเวร-XRAY-ธค-2569.csv',
+    'radiology'
+  )
+  const sampleLab = parseCsvText(
+    SAMPLE_LAB_ROSTER_CSV,
+    'ตารางเวร-LAB-ธค-2569.csv',
+    'medtech'
+  )
+
   try {
     const raw = localStorage.getItem(ROSTERS_KEY)
     if (raw) {
@@ -41,18 +52,16 @@ export function loadInitialRosters(): MonthlyRoster[] {
             swaps: Array.isArray(r.swaps) ? r.swaps : [],
           })
         )
+        if (!normalized.some((r) => r.departmentId === 'medtech')) {
+          normalized.push(sampleLab)
+        }
         return sortRosters(normalized)
       }
     }
   } catch {
     // ignore storage errors
   }
-  const sample = parseCsvText(
-    SAMPLE_ROSTER_CSV,
-    'ตารางเวร-งานรังสี-ธค-2569.csv',
-    'radiology'
-  )
-  return [sample]
+  return sortRosters([sampleXray, sampleLab])
 }
 
 export function saveRosters(rosters: MonthlyRoster[]): void {

@@ -94,10 +94,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           </div>
           <div className="text-right shrink-0 tabular-nums">
             <div className="text-[0.9375rem] font-bold" style={{ color: 'var(--accent)' }}>
-              ฿{selectedStaff.amountFormatted}
+              {selectedStaff.totalShifts} เวร
             </div>
             <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              {selectedStaff.totalShifts} เวร · OT {selectedStaff.otShifts}
+              ปกติ {selectedStaff.normalShifts} · OT {selectedStaff.otShifts}
+              {selectedStaff.leaveDays > 0 ? ` · ลา ${selectedStaff.leaveDays}` : ''}
             </div>
           </div>
         </motion.div>

@@ -1,6 +1,6 @@
 import React from 'react'
 import { motion } from 'framer-motion'
-import { Wallet, Flame, CalendarCheck2, Users } from 'lucide-react'
+import { Flame, CalendarCheck2, Users, SunMedium } from 'lucide-react'
 import type { MonthlyRoster, ThemeMode } from '../types/roster'
 import { getShiftStyle } from '../utils/rosterParser'
 import { ShiftBadge } from './ShiftBadge'
@@ -26,11 +26,8 @@ export const RecapView: React.FC<RecapViewProps> = ({
     ? visibleStaff.reduce((acc, s) => acc + s.totalShifts, 0)
     : roster.grandTotalShifts
 
+  const totalNormal = visibleStaff.reduce((acc, s) => acc + s.normalShifts, 0)
   const totalOT = visibleStaff.reduce((acc, s) => acc + s.otShifts, 0)
-
-  const totalAmount = selectedStaffId
-    ? visibleStaff.reduce((acc, s) => acc + s.amount, 0)
-    : roster.grandTotalAmount
 
   // Shift distribution breakdown sorted by highest count
   const breakdownItems = roster.shiftColumns
@@ -79,17 +76,13 @@ export const RecapView: React.FC<RecapViewProps> = ({
         </div>
 
         <div className="relative z-10 mb-4">
-          <div className="text-xs opacity-75 mb-0.5">ค่าตอบแทนรวมประมาณการ</div>
+          <div className="text-xs opacity-75 mb-0.5">เวรปฏิบัติงานรวมทั้งเดือน</div>
           <div className="text-[2rem] font-bold tracking-tight tabular-nums leading-none">
-            ฿
-            {totalAmount.toLocaleString('th-TH', {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}
+            {totalShifts} เวร
           </div>
           {roster.swaps.length > 0 && (
             <div className="text-xs opacity-80 mt-1.5">
-              มีการแลกเวร {roster.swaps.length} รายการ · ยอดเงินอ้างอิงตามไฟล์ตั้งต้น
+              มีการแลกเวร OT {roster.swaps.length} รายการ
             </div>
           )}
         </div>
@@ -97,10 +90,10 @@ export const RecapView: React.FC<RecapViewProps> = ({
         <div className="grid grid-cols-3 gap-1.5 relative z-10">
           <div className="rounded-[16px] bg-white/12 backdrop-blur-md px-2 py-2 min-w-0">
             <div className="flex items-center gap-1 text-[0.7rem] opacity-80 leading-tight">
-              <CalendarCheck2 className="w-3.5 h-3.5 shrink-0" />
-              <span>เวรทั้งหมด</span>
+              <SunMedium className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+              <span>เวรปกติ</span>
             </div>
-            <div className="text-xl font-bold tabular-nums mt-0.5">{totalShifts}</div>
+            <div className="text-xl font-bold tabular-nums mt-0.5">{totalNormal}</div>
           </div>
           <div className="rounded-[16px] bg-white/12 backdrop-blur-md px-2 py-2 min-w-0">
             <div className="flex items-center gap-1 text-[0.7rem] opacity-80 leading-tight">
@@ -111,7 +104,7 @@ export const RecapView: React.FC<RecapViewProps> = ({
           </div>
           <div className="rounded-[16px] bg-white/12 backdrop-blur-md px-2 py-2 min-w-0">
             <div className="flex items-center gap-1 text-[0.7rem] opacity-80 leading-tight">
-              <Users className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+              <Users className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
               <span>เจ้าหน้าที่</span>
             </div>
             <div className="text-xl font-bold tabular-nums mt-0.5">
@@ -201,10 +194,11 @@ export const RecapView: React.FC<RecapViewProps> = ({
                   className="inline-flex items-center gap-1 text-[0.9375rem] font-bold"
                   style={{ color: 'var(--accent)' }}
                 >
-                  <Wallet className="w-3.5 h-3.5" />฿{member.amountFormatted}
+                  <CalendarCheck2 className="w-3.5 h-3.5" />
+                  {member.totalShifts} เวร
                 </div>
                 <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                  {member.totalShifts} เวร · OT {member.otShifts}
+                  ปกติ {member.normalShifts} · OT {member.otShifts}
                   {member.leaveDays > 0 ? ` · ลา ${member.leaveDays}` : ''}
                 </div>
               </div>

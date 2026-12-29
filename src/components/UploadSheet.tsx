@@ -11,7 +11,7 @@ import {
   FlaskConical,
   RotateCcw,
 } from 'lucide-react'
-import { SAMPLE_ROSTER_CSV } from '../data/sampleRosterCsv'
+import { SAMPLE_LAB_ROSTER_CSV, SAMPLE_ROSTER_CSV } from '../data/sampleRosterCsv'
 import {
   DEPARTMENTS,
   type DepartmentId,
@@ -123,24 +123,29 @@ export const UploadSheet: React.FC<UploadSheetProps> = ({
   }
 
   const handleDownloadSample = () => {
-    const blob = new Blob(['\uFEFF' + SAMPLE_ROSTER_CSV], {
+    const isLab = targetDepartment === 'medtech'
+    const csv = isLab ? SAMPLE_LAB_ROSTER_CSV : SAMPLE_ROSTER_CSV
+    const blob = new Blob(['\uFEFF' + csv], {
       type: 'text/csv;charset=utf-8;',
     })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = 'ตัวอย่าง-ตารางเวร-รพ-ไม้แก่น-ธค2569.csv'
+    a.download = isLab
+      ? 'ตัวอย่าง-ตารางเวร-LAB-รพ-ไม้แก่น-ธค2569.csv'
+      : 'ตัวอย่าง-ตารางเวร-XRAY-รพ-ไม้แก่น-ธค2569.csv'
     a.click()
     URL.revokeObjectURL(url)
   }
 
   const handleRestoreSample = () => {
-    const sample = parseCsvText(
-      SAMPLE_ROSTER_CSV,
-      'ตารางเวร-งานรังสี-ธค-2569.csv',
-      'radiology'
-    )
-    onImportRosters([assignDepartment(sample, 'radiology')])
+    const isLab = targetDepartment === 'medtech'
+    const csv = isLab ? SAMPLE_LAB_ROSTER_CSV : SAMPLE_ROSTER_CSV
+    const fileName = isLab
+      ? 'ตารางเวร-LAB-ธค-2569.csv'
+      : 'ตารางเวร-XRAY-ธค-2569.csv'
+    const sample = parseCsvText(csv, fileName, targetDepartment)
+    onImportRosters([assignDepartment(sample, targetDepartment)])
     handleClose()
   }
 

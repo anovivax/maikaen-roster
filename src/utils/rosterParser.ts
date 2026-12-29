@@ -228,8 +228,15 @@ export function getShiftStyle(
       label: trimmed,
     }
   }
-  // Any OT or department-specific custom shift code uses deterministic palette hash
-  const palette = OT_PALETTES[hashShiftCode(c) % OT_PALETTES.length]
+  // Morning OT shifts use warm hues; afternoon OT shifts use cool/vivid hues; others use full palette
+  const morningOT = [OT_PALETTES[0], OT_PALETTES[1], OT_PALETTES[7]]
+  const afternoonOT = [OT_PALETTES[2], OT_PALETTES[3], OT_PALETTES[4]]
+  const pool = c.startsWith('ช')
+    ? morningOT
+    : c.startsWith('บ')
+      ? afternoonOT
+      : OT_PALETTES
+  const palette = pool[hashShiftCode(c) % pool.length]
   return {
     ...palette,
     label: trimmed,
