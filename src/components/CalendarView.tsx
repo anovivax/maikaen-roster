@@ -99,7 +99,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       <div className="surface-card rounded-[26px] px-3 py-3.5">
         {/* Horizontal swipe wrapper so large font sizes never squish cells */}
         <div className="overflow-x-auto overscroll-x-contain -mx-2 px-2 pb-1">
-          <div className="min-w-[24.5rem]">
+          <div className="min-w-[26rem]">
             {/* Weekday Header Row */}
             <div className="grid grid-cols-7 gap-1 mb-2">
               {THAI_WEEKDAYS.map((wd, idx) => {

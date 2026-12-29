@@ -204,6 +204,19 @@ export function getShiftStyle(
   }
   // Normal shift (dynamically determined from legend, or plain ช / ปกติ fallback)
   if (isOT === false || (isOT === undefined && (c === 'ช' || c === 'ปกติ'))) {
+    // Distinct Teal palette for non-morning normal shifts (e.g., LAB บF 20:30-22:30 ปกติ)
+    if (c !== 'ช' && c !== 'ปกติ') {
+      return {
+        bg: '#F0FDFA',
+        bgDark: 'rgba(20, 184, 166, 0.18)',
+        text: '#0F766E',
+        textDark: '#5EEAD4',
+        border: '#99F6E4',
+        borderDark: 'rgba(20, 184, 166, 0.36)',
+        dot: '#14B8A6',
+        label: trimmed,
+      }
+    }
     return {
       bg: '#E8F4FD',
       bgDark: 'rgba(56, 189, 248, 0.16)',
@@ -380,13 +393,14 @@ function parseCellTokens(
     if (withoutLeave) {
       const code = withoutLeave
       const legend = legendMap.get(code) ?? legendMap.get(code.toUpperCase())
-      const isOT = isShiftOT(code, legendMap)
+      const canonicalCode = legend ? legend.code : code
+      const isOT = isShiftOT(canonicalCode, legendMap)
       tokens.push({
-        code,
-        baseCode: code.replace(/X\d+/i, ''),
+        code: canonicalCode,
+        baseCode: canonicalCode.replace(/X\d+|ot/gi, ''),
         isLeave: false,
         isOT,
-        period: legend?.period ?? classifyPeriod(code),
+        period: legend?.period ?? classifyPeriod(canonicalCode),
         timeRange: legend?.timeRange,
         description: legend?.description,
       })

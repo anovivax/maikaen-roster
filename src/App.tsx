@@ -213,7 +213,7 @@ export function App() {
     if (owner) {
       showToast(`ตั้งค่าเครื่องนี้ให้แสดงเวรของ ${owner.shortName} แล้ว`)
     } else {
-      showToast(`เข้าสู่หน้า${activeDeptInfo.name} (แสดงทุกคน)`)
+      showToast(`เข้าสู่หน้าแผนก ${activeDeptInfo.name} (แสดงทุกคน)`)
     }
   }
 
@@ -687,13 +687,13 @@ export function App() {
             </div>
             <div className="space-y-1.5">
               <h2 className="text-lg font-bold">
-                ยังไม่มีตารางเวรของ{activeDeptInfo.name}
+                ยังไม่มีตารางเวรของแผนก {activeDeptInfo.name}
               </h2>
               <p
                 className="text-xs leading-relaxed"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                อัพโหลดไฟล์ Excel (.xlsx / .xls) หรือ CSV ของ{activeDeptInfo.name}
+                อัพโหลดไฟล์ Excel (.xlsx / .xls) หรือ CSV ของแผนก {activeDeptInfo.name}{' '}
                 เพื่อดูตารางเวร แลกเวร OT และจัดการวันลาได้ทันที
               </p>
             </div>
@@ -720,7 +720,7 @@ export function App() {
                   color: 'var(--text-secondary)',
                 }}
               >
-                สลับไปดู{otherDeptInfo.name}
+                สลับไปดูแผนก {otherDeptInfo.name}
               </button>
             </div>
           </motion.div>

@@ -233,7 +233,7 @@ export const LeaveSheet: React.FC<LeaveSheetProps> = ({
               {/* Full Monthly Interactive Leave Grid (horizontally scrollable) */}
               <div className="surface-card rounded-[24px] px-3 py-3.5">
                 <div className="overflow-x-auto overscroll-x-contain -mx-2 px-2 pb-1">
-                  <div className="min-w-[24.5rem]">
+                  <div className="min-w-[26rem]">
                     <div className="grid grid-cols-7 gap-1 mb-2">
                       {THAI_WEEKDAYS.map((wd, idx) => (
                         <div

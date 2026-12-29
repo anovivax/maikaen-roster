@@ -99,15 +99,15 @@ export interface DepartmentInfo {
 export const DEPARTMENTS: DepartmentInfo[] = [
   {
     id: 'radiology',
-    name: 'งานรังสี',
-    shortName: 'รังสี',
-    subtitle: 'กลุ่มงานรังสีวิทยา',
+    name: 'XRAY',
+    shortName: 'XRAY',
+    subtitle: 'งานรังสีวิทยา',
   },
   {
     id: 'medtech',
-    name: 'งานเทคนิคการแพทย์',
-    shortName: 'เทคนิคการแพทย์',
-    subtitle: 'กลุ่มงานเทคนิคการแพทย์ / ชันสูตร',
+    name: 'LAB',
+    shortName: 'LAB',
+    subtitle: 'งานเทคนิคการแพทย์',
   },
 ]
 

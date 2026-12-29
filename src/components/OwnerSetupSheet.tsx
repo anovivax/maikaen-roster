@@ -298,10 +298,10 @@ export const OwnerSetupSheet: React.FC<OwnerSetupSheetProps> = ({
             >
               <div className="space-y-1">
                 <div className="text-[0.9375rem] font-bold">
-                  ยังไม่มีไฟล์ตารางเวรของ{activeDeptInfo.name}
+                  ยังไม่มีไฟล์ตารางเวรของแผนก {activeDeptInfo.name}
                 </div>
                 <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                  อัพโหลดไฟล์ .csv หรือ .xlsx ของ{activeDeptInfo.name} เพื่อเริ่มใช้งานได้เลย
+                  อัพโหลดไฟล์ .csv หรือ .xlsx ของแผนก {activeDeptInfo.name} เพื่อเริ่มใช้งานได้เลย
                 </p>
               </div>
               <div className="flex flex-col gap-2">
