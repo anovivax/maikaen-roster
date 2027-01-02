@@ -20,6 +20,7 @@ import {
   type StaffMember,
   type SyncStatus,
 } from '../types/roster'
+import { DEFAULT_FIREBASE_DB_URL } from '../config/cloudConfig'
 import { BottomSheet } from './BottomSheet'
 
 interface OwnerSetupSheetProps {
@@ -71,13 +72,13 @@ export const OwnerSetupSheet: React.FC<OwnerSetupSheetProps> = ({
 }) => {
   const activeDeptInfo =
     DEPARTMENTS.find((d) => d.id === activeDepartment) ?? DEPARTMENTS[0]
-  const [urlDraft, setUrlDraft] = useState(firebaseUrl)
+  const [urlDraft, setUrlDraft] = useState(firebaseUrl || DEFAULT_FIREBASE_DB_URL)
   const [cloudError, setCloudError] = useState<string | null>(null)
   const [connecting, setConnecting] = useState(false)
 
   useEffect(() => {
     if (open) {
-      setUrlDraft(firebaseUrl)
+      setUrlDraft(firebaseUrl || DEFAULT_FIREBASE_DB_URL)
       setCloudError(null)
     }
   }, [open, firebaseUrl])

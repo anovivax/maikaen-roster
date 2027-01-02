@@ -277,7 +277,7 @@ export function App() {
       setSyncStatus('local')
       return
     }
-    void pullFromCloud(firebaseUrl, false, false)
+    void pullFromCloud(firebaseUrl, true, false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firebaseUrl])
 

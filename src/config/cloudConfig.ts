@@ -1,6 +1,11 @@
-// Set VITE_FIREBASE_DB_URL in .env / GitHub Actions secrets to bake a default URL for all users
+// Baked-in Firebase Realtime Database URL for Maikaen Hospital (XRAY & LAB)
+const BAKED_FIREBASE_DB_URL =
+  'https://maikaen-roster-default-rtdb.asia-southeast1.firebasedatabase.app'
+
+// Set VITE_FIREBASE_DB_URL in .env / GitHub Actions secrets to override the default URL
 export const DEFAULT_FIREBASE_DB_URL =
-  ((import.meta.env.VITE_FIREBASE_DB_URL as string | undefined) ?? '').trim()
+  ((import.meta.env.VITE_FIREBASE_DB_URL as string | undefined) ?? '').trim() ||
+  BAKED_FIREBASE_DB_URL
 
 export const FIREBASE_URL_STORAGE_KEY = 'maikaen_firebase_url_v1'
 
