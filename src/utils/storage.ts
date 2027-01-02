@@ -1,5 +1,6 @@
 import { SAMPLE_LAB_ROSTER_CSV, SAMPLE_ROSTER_CSV } from '../data/sampleRosterCsv'
 import type {
+  CalendarEvent,
   DepartmentId,
   DeviceOwner,
   FontScaleMode,
@@ -13,6 +14,7 @@ import {
 } from './rosterParser'
 
 const ROSTERS_KEY = 'maikaen_rosters_v1'
+const EVENTS_KEY = 'maikaen_events_v1'
 const THEME_KEY = 'maikaen_theme_v1'
 const LEGACY_DEVICE_OWNER_KEY = 'maikaen_device_owner_v1'
 const DEVICE_OWNER_MAP_KEY = 'maikaen_device_owner_map_v1'
@@ -190,6 +192,41 @@ export function loadFontScale(): FontScaleMode {
 export function saveFontScale(scale: FontScaleMode): void {
   try {
     localStorage.setItem(FONT_SCALE_KEY, scale)
+  } catch {
+    // ignore
+  }
+}
+
+function sortStoredEvents(events: CalendarEvent[]): CalendarEvent[] {
+  return [...events].sort((a, b) => {
+    if (a.yearAD !== b.yearAD) return a.yearAD - b.yearAD
+    if (a.month !== b.month) return a.month - b.month
+    if (a.day !== b.day) return a.day - b.day
+    const ta = a.timeRange || ''
+    const tb = b.timeRange || ''
+    if (ta !== tb) return ta.localeCompare(tb, 'th')
+    return a.createdAt.localeCompare(b.createdAt)
+  })
+}
+
+export function loadEvents(): CalendarEvent[] {
+  try {
+    const raw = localStorage.getItem(EVENTS_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as CalendarEvent[]
+      if (Array.isArray(parsed)) {
+        return sortStoredEvents(parsed)
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return []
+}
+
+export function saveEvents(events: CalendarEvent[]): void {
+  try {
+    localStorage.setItem(EVENTS_KEY, JSON.stringify(sortStoredEvents(events)))
   } catch {
     // ignore
   }

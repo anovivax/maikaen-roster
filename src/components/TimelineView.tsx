@@ -1,27 +1,39 @@
 import React, { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Clock, Flame, Umbrella, Sun, Sparkles } from 'lucide-react'
-import type { MonthlyRoster, ThemeMode } from '../types/roster'
+import {
+  CalendarClock,
+  Clock,
+  Flame,
+  MapPin,
+  Umbrella,
+  Sun,
+  Sparkles,
+} from 'lucide-react'
+import type { CalendarEvent, MonthlyRoster, ThemeMode } from '../types/roster'
 import { THAI_WEEKDAYS_FULL } from '../utils/rosterParser'
+import { getEventCategoryMeta } from './EventSheet'
 import { ShiftBadge } from './ShiftBadge'
 
 interface TimelineViewProps {
   roster: MonthlyRoster
+  events: CalendarEvent[]
   selectedStaffId: string | null
   todayDay: number | null
   theme: ThemeMode
   onOpenDayDetail: (day: number) => void
 }
 
-type TimelineFilter = 'all' | 'ot' | 'leave' | 'weekend'
+type TimelineFilter = 'all' | 'events' | 'ot' | 'leave' | 'weekend'
 
 export const TimelineView: React.FC<TimelineViewProps> = ({
   roster,
+  events,
   selectedStaffId,
   todayDay,
   theme,
   onOpenDayDetail,
 }) => {
+  const isDark = theme === 'dark'
   const [filter, setFilter] = useState<TimelineFilter>('all')
 
   const scopedStaff = useMemo(
@@ -32,6 +44,16 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     [roster.staff, selectedStaffId]
   )
 
+  const eventsByDay = useMemo(() => {
+    const map = new Map<number, CalendarEvent[]>()
+    for (const ev of events) {
+      const list = map.get(ev.day) ?? []
+      list.push(ev)
+      map.set(ev.day, list)
+    }
+    return map
+  }, [events])
+
   const days = useMemo(() => {
     return roster.dayHeaders
       .map((dh) => {
@@ -39,17 +61,19 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           .map((member) => ({ member, entry: member.days[dh.day] }))
           .filter((x) => x.entry && !x.entry.isOff)
 
+        const dayEvents = eventsByDay.get(dh.day) ?? []
         const hasOT = items.some((x) => x.entry.hasOT)
         const hasLeave = items.some((x) => x.entry.hasLeave)
-        return { dh, items, hasOT, hasLeave }
+        return { dh, items, dayEvents, hasOT, hasLeave }
       })
       .filter((row) => {
+        if (filter === 'events') return row.dayEvents.length > 0
         if (filter === 'ot') return row.hasOT
         if (filter === 'leave') return row.hasLeave
         if (filter === 'weekend') return row.dh.isWeekend
         return true
       })
-  }, [roster.dayHeaders, scopedStaff, filter])
+  }, [roster.dayHeaders, scopedStaff, eventsByDay, filter])
 
   const scrollToToday = () => {
     if (!todayDay) return
@@ -64,6 +88,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
         {(
           [
             { id: 'all', label: 'ทุกวัน', icon: Sun },
+            { id: 'events', label: `ประชุม${events.length > 0 ? ` (${events.length})` : ''}`, icon: CalendarClock },
             { id: 'ot', label: 'มี OT', icon: Flame },
             { id: 'leave', label: 'มีวันลา', icon: Umbrella },
             { id: 'weekend', label: 'ส-อา', icon: Sparkles },
@@ -114,7 +139,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
             </div>
           </div>
         ) : (
-          days.map(({ dh, items, hasOT }) => {
+          days.map(({ dh, items, dayEvents, hasOT }) => {
             const isToday = todayDay === dh.day
             return (
               <motion.div
@@ -173,6 +198,40 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                       </span>
                     )}
                   </div>
+
+                  {dayEvents.length > 0 && (
+                    <div className="space-y-1 mb-1.5">
+                      {dayEvents.map((ev) => {
+                        const meta = getEventCategoryMeta(ev.category)
+                        return (
+                          <div
+                            key={ev.id}
+                            className="rounded-[10px] px-2 py-1 text-xs flex flex-wrap items-center gap-x-1.5 gap-y-0.5"
+                            style={{
+                              background: isDark ? meta.bgDark : meta.bg,
+                              color: isDark ? meta.textDark : meta.text,
+                            }}
+                          >
+                            <span
+                              className="w-1.5 h-1.5 rounded-full shrink-0"
+                              style={{ backgroundColor: meta.dot }}
+                            />
+                            <span className="font-bold">{ev.title}</span>
+                            {ev.timeRange && (
+                              <span className="opacity-85 text-[0.6875rem] tabular-nums">
+                                ({ev.timeRange})
+                              </span>
+                            )}
+                            {ev.location && (
+                              <span className="inline-flex items-center gap-0.5 opacity-85 text-[0.6875rem]">
+                                <MapPin className="w-2.5 h-2.5" /> {ev.location}
+                              </span>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
 
                   {items.length > 0 ? (
                     <div className="space-y-1.5">

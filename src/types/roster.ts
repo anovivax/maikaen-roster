@@ -142,3 +142,24 @@ export interface MonthlyRoster {
 export type ActiveTab = 'calendar' | 'timeline' | 'matrix' | 'recap'
 export type ThemeMode = 'light' | 'dark'
 export type FontScaleMode = 'auto' | 'lg' | 'xl'
+
+export type EventCategory = 'meeting' | 'training' | 'activity' | 'important'
+export type EventScope = DepartmentId | 'all'
+
+export interface CalendarEvent {
+  id: string
+  dateKey: string // YYYY-MM-DD (AD)
+  yearAD: number
+  month: number
+  day: number
+  title: string
+  timeRange?: string
+  location?: string
+  category: EventCategory
+  scope: EventScope
+  note?: string
+  createdBy?: string
+  createdAt: string
+}
+
+export type SyncStatus = 'local' | 'syncing' | 'synced' | 'error'

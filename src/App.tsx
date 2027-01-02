@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   Activity,
   ArrowLeftRight,
+  CalendarClock,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   FlaskConical,
   Moon,
+  RefreshCw,
   Sun,
   Upload,
   Umbrella,
@@ -17,13 +19,31 @@ import {
 import {
   DEPARTMENTS,
   type ActiveTab,
+  type CalendarEvent,
   type DepartmentId,
   type DeviceOwner,
   type FontScaleMode,
   type MonthlyRoster,
   type ShiftSwapRecord,
+  type SyncStatus,
   type ThemeMode,
 } from './types/roster'
+import {
+  getActiveFirebaseUrl,
+  normalizeFirebaseUrl,
+  saveFirebaseUrl,
+} from './config/cloudConfig'
+import {
+  deleteEventFromCloud,
+  deleteRosterFromCloud,
+  fetchCloudState,
+  pushAllEventsToCloud,
+  pushAllRostersToCloud,
+  pushEventToCloud,
+  pushRosterToCloud,
+  sortEvents,
+  testFirebaseConnection,
+} from './utils/cloudSync'
 import {
   applyShiftSwap,
   revertShiftSwap,
@@ -33,12 +53,14 @@ import {
   hasCompletedOnboarding,
   loadDepartment,
   loadDeviceOwner,
+  loadEvents,
   loadFontScale,
   loadInitialRosters,
   loadTheme,
   markOnboardingCompleted,
   saveDepartment,
   saveDeviceOwner,
+  saveEvents,
   saveFontScale,
   saveRosters,
   saveTheme,
@@ -55,6 +77,7 @@ import { MonthSwitcherSheet } from './components/MonthSwitcherSheet'
 import { OwnerSetupSheet } from './components/OwnerSetupSheet'
 import { SwapSheet, type SwapPrefill } from './components/SwapSheet'
 import { LeaveSheet } from './components/LeaveSheet'
+import { EventSheet } from './components/EventSheet'
 
 function resolveOwnerStaffId(
   roster: MonthlyRoster | undefined,
@@ -69,6 +92,12 @@ function resolveOwnerStaffId(
 
 export function App() {
   const [rosters, setRosters] = useState<MonthlyRoster[]>(() => loadInitialRosters())
+  const [events, setEvents] = useState<CalendarEvent[]>(() => loadEvents())
+  const [firebaseUrl, setFirebaseUrl] = useState<string>(() => getActiveFirebaseUrl())
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(() =>
+    getActiveFirebaseUrl() ? 'syncing' : 'local'
+  )
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
   const [activeDepartment, setActiveDepartment] = useState<DepartmentId>(() =>
     loadDepartment()
   )
@@ -150,7 +179,26 @@ export function App() {
   const [swapSheetOpen, setSwapSheetOpen] = useState(false)
   const [swapPrefill, setSwapPrefill] = useState<SwapPrefill | null>(null)
   const [leaveSheetOpen, setLeaveSheetOpen] = useState(false)
+  const [eventSheetOpen, setEventSheetOpen] = useState(false)
+  const [eventSheetDay, setEventSheetDay] = useState<number>(() => todayDay ?? 1)
+  const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+
+  const monthEvents = useMemo(() => {
+    if (!activeRoster) return []
+    return sortEvents(
+      events.filter(
+        (e) =>
+          e.yearAD === activeRoster.yearAD &&
+          e.month === activeRoster.month &&
+          (e.scope === 'all' || e.scope === activeDepartment)
+      )
+    )
+  }, [events, activeRoster, activeDepartment])
+
+  useEffect(() => {
+    saveEvents(events)
+  }, [events])
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
@@ -185,11 +233,81 @@ export function App() {
     setSelectedStaffId(resolveOwnerStaffId(activeRoster, ownerForDept))
   }, [activeDepartment, activeRoster?.id, todayDay])
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
     setToast(msg)
     window.setTimeout(() => {
       setToast((curr) => (curr === msg ? null : curr))
     }, 2800)
+  }, [])
+
+  const pullFromCloud = useCallback(
+    async (targetUrl: string, seedIfEmpty = false, notify = false) => {
+      if (!targetUrl) return
+      setSyncStatus('syncing')
+      try {
+        const cloud = await fetchCloudState(targetUrl)
+        if (cloud.isEmpty && seedIfEmpty) {
+          await Promise.all([
+            pushAllRostersToCloud(targetUrl, rosters),
+            pushAllEventsToCloud(targetUrl, events),
+          ])
+          setSyncStatus('synced')
+          setLastSyncedAt(new Date().toISOString())
+          if (notify) showToast('อัปโหลดข้อมูลเริ่มต้นขึ้น Firebase เรียบร้อย')
+          return
+        }
+        if (cloud.rosters.length > 0) {
+          setRosters(cloud.rosters)
+        }
+        setEvents(cloud.events)
+        setSyncStatus('synced')
+        setLastSyncedAt(new Date().toISOString())
+        if (notify) showToast('รีเฟรชข้อมูลล่าสุดจากคลาวด์แล้ว')
+      } catch {
+        setSyncStatus('error')
+        if (notify) showToast('ไม่สามารถซิงก์กับ Firebase ได้ (แสดงข้อมูลในเครื่อง)')
+      }
+    },
+    [events, rosters, showToast]
+  )
+
+  // Auto-pull latest data on launch when Firebase URL is configured
+  useEffect(() => {
+    if (!firebaseUrl) {
+      setSyncStatus('local')
+      return
+    }
+    void pullFromCloud(firebaseUrl, false, false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firebaseUrl])
+
+  const handleConnectFirebase = async (rawUrl: string) => {
+    const normalized = normalizeFirebaseUrl(rawUrl)
+    if (!normalized) {
+      throw new Error('กรุณากรอกลิงก์ Firebase Realtime Database')
+    }
+    const ok = await testFirebaseConnection(normalized)
+    if (!ok) {
+      throw new Error(
+        'ไม่สามารถอ่านฐานข้อมูลได้ กรุณาตรวจสอบลิงก์และตั้งค่า Rules (.read/.write: true)'
+      )
+    }
+    saveFirebaseUrl(normalized)
+    setFirebaseUrl(normalized)
+    await pullFromCloud(normalized, true, true)
+  }
+
+  const handleDisconnectFirebase = () => {
+    saveFirebaseUrl('')
+    setFirebaseUrl('')
+    setSyncStatus('local')
+    setLastSyncedAt(null)
+    showToast('ตัดการเชื่อมต่อ Firebase แล้ว (เก็บเฉพาะในเครื่อง)')
+  }
+
+  const handleManualSync = async () => {
+    if (!firebaseUrl) return
+    await pullFromCloud(firebaseUrl, false, true)
   }
 
   const handleSelectDepartment = (dept: DepartmentId) => {
@@ -246,6 +364,15 @@ export function App() {
           : `นำเข้าตารางเวร ${imported.length} เดือนเรียบร้อยแล้ว`
       )
     }
+    if (firebaseUrl) {
+      setSyncStatus('syncing')
+      void pushAllRostersToCloud(firebaseUrl, imported)
+        .then(() => {
+          setSyncStatus('synced')
+          setLastSyncedAt(new Date().toISOString())
+        })
+        .catch(() => setSyncStatus('error'))
+    }
   }
 
   const handleDeleteRoster = (id: string) => {
@@ -258,6 +385,15 @@ export function App() {
       return next
     })
     showToast('ลบตารางเวรเดือนที่เลือกแล้ว')
+    if (firebaseUrl) {
+      setSyncStatus('syncing')
+      void deleteRosterFromCloud(firebaseUrl, id)
+        .then(() => {
+          setSyncStatus('synced')
+          setLastSyncedAt(new Date().toISOString())
+        })
+        .catch(() => setSyncStatus('error'))
+    }
   }
 
   const handleRequestSwap = (prefill: SwapPrefill) => {
@@ -274,6 +410,15 @@ export function App() {
         ? `แลกเวร OT ระหว่าง ${input.fromStaffShortName} ⇄ ${input.toStaffShortName} สำเร็จ`
         : `ฝากเวร OT ให้ ${input.toStaffShortName} ขึ้นแทนแล้ว`
     )
+    if (firebaseUrl) {
+      setSyncStatus('syncing')
+      void pushRosterToCloud(firebaseUrl, updated)
+        .then(() => {
+          setSyncStatus('synced')
+          setLastSyncedAt(new Date().toISOString())
+        })
+        .catch(() => setSyncStatus('error'))
+    }
   }
 
   const handleRevertSwap = (swapId: string) => {
@@ -281,6 +426,15 @@ export function App() {
     const updated = revertShiftSwap(activeRoster, swapId)
     setRosters((prev) => prev.map((r) => (r.id === updated.id ? updated : r)))
     showToast('ยกเลิกการแลกเวรและคืนค่าเดิมเรียบร้อยแล้ว')
+    if (firebaseUrl) {
+      setSyncStatus('syncing')
+      void pushRosterToCloud(firebaseUrl, updated)
+        .then(() => {
+          setSyncStatus('synced')
+          setLastSyncedAt(new Date().toISOString())
+        })
+        .catch(() => setSyncStatus('error'))
+    }
   }
 
   const handleToggleLeave = (staffId: string, day: number, reason?: string) => {
@@ -294,6 +448,60 @@ export function App() {
       showToast(`เพิ่มวันลาวันที่ ${day} ของ ${member?.shortName ?? ''} (ซ่อนเวรเช้าแล้ว)`)
     } else {
       showToast(`ยกเลิกวันลาวันที่ ${day} ของ ${member?.shortName ?? ''} เรียบร้อยแล้ว`)
+    }
+    if (firebaseUrl) {
+      setSyncStatus('syncing')
+      void pushRosterToCloud(firebaseUrl, updated)
+        .then(() => {
+          setSyncStatus('synced')
+          setLastSyncedAt(new Date().toISOString())
+        })
+        .catch(() => setSyncStatus('error'))
+    }
+  }
+
+  const handleOpenAddEvent = (day: number) => {
+    setEditingEvent(null)
+    setEventSheetDay(day)
+    setEventSheetOpen(true)
+  }
+
+  const handleOpenEditEvent = (ev: CalendarEvent) => {
+    setEditingEvent(ev)
+    setEventSheetDay(ev.day)
+    setEventSheetOpen(true)
+  }
+
+  const handleSaveEvent = (ev: CalendarEvent) => {
+    const isEdit = events.some((x) => x.id === ev.id)
+    setEvents((prev) => {
+      const next = prev.filter((x) => x.id !== ev.id)
+      next.push(ev)
+      return sortEvents(next)
+    })
+    showToast(isEdit ? 'บันทึกการแก้ไขประชุมแล้ว' : `เพิ่ม "${ev.title}" วันที่ ${ev.day} แล้ว`)
+    if (firebaseUrl) {
+      setSyncStatus('syncing')
+      void pushEventToCloud(firebaseUrl, ev)
+        .then(() => {
+          setSyncStatus('synced')
+          setLastSyncedAt(new Date().toISOString())
+        })
+        .catch(() => setSyncStatus('error'))
+    }
+  }
+
+  const handleDeleteEvent = (eventId: string) => {
+    setEvents((prev) => prev.filter((x) => x.id !== eventId))
+    showToast('ลบรายการประชุม/อีเวนต์แล้ว')
+    if (firebaseUrl) {
+      setSyncStatus('syncing')
+      void deleteEventFromCloud(firebaseUrl, eventId)
+        .then(() => {
+          setSyncStatus('synced')
+          setLastSyncedAt(new Date().toISOString())
+        })
+        .catch(() => setSyncStatus('error'))
     }
   }
 
@@ -399,6 +607,29 @@ export function App() {
               )}
             </button>
 
+            {/* Manual Cloud Refresh Button (when Firebase connected) */}
+            {firebaseUrl && (
+              <button
+                type="button"
+                disabled={syncStatus === 'syncing'}
+                onClick={() => void handleManualSync()}
+                aria-label="รีเฟรชข้อมูลจากคลาวด์"
+                title="รีเฟรชข้อมูลจากคลาวด์"
+                className="w-8 h-8 rounded-full flex items-center justify-center transition active:scale-90 cursor-pointer shrink-0 disabled:opacity-60"
+                style={{
+                  background:
+                    syncStatus === 'error'
+                      ? 'rgba(244,63,94,0.14)'
+                      : 'rgba(16,185,129,0.14)',
+                  color: syncStatus === 'error' ? '#E11D48' : '#059669',
+                }}
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`}
+                />
+              </button>
+            )}
+
             {/* Upload Icon Button */}
             <button
               type="button"
@@ -462,7 +693,30 @@ export function App() {
                 </span>
               </button>
 
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                <button
+                  type="button"
+                  onClick={() => handleOpenAddEvent(selectedDay)}
+                  aria-label="ประชุมและอีเวนต์"
+                  className="min-h-[1.85rem] py-1 px-2.5 rounded-full text-xs font-semibold inline-flex items-center gap-1 transition active:scale-95 cursor-pointer"
+                  style={{
+                    background:
+                      theme === 'dark' ? 'rgba(139, 92, 246, 0.2)' : '#F3E8FF',
+                    color: theme === 'dark' ? '#C4B5FD' : '#6D28D9',
+                    border: '1px solid rgba(124, 58, 237, 0.22)',
+                  }}
+                >
+                  <CalendarClock className="w-3 h-3" />
+                  <span>ประชุม</span>
+                  {monthEvents.length > 0 && (
+                    <span
+                      className="min-w-[15px] h-[15px] px-1 rounded-full text-[0.625rem] font-bold flex items-center justify-center text-white tabular-nums"
+                      style={{ background: '#7C3AED' }}
+                    >
+                      {monthEvents.length}
+                    </span>
+                  )}
+                </button>
                 <button
                   type="button"
                   onClick={() => setLeaveSheetOpen(true)}
@@ -618,6 +872,7 @@ export function App() {
               {activeTab === 'calendar' && (
                 <CalendarView
                   roster={activeRoster}
+                  events={monthEvents}
                   selectedStaffId={selectedStaffId}
                   selectedDay={selectedDay}
                   todayDay={todayDay}
@@ -630,12 +885,15 @@ export function App() {
                   }}
                   onRequestSwap={handleRequestSwap}
                   onOpenLeaveManager={() => setLeaveSheetOpen(true)}
+                  onOpenAddEvent={handleOpenAddEvent}
+                  onEditEvent={handleOpenEditEvent}
                 />
               )}
 
               {activeTab === 'timeline' && (
                 <TimelineView
                   roster={activeRoster}
+                  events={monthEvents}
                   selectedStaffId={selectedStaffId}
                   todayDay={todayDay}
                   theme={theme}
@@ -740,6 +998,7 @@ export function App() {
           <DayDetailSheet
             open={detailDay !== null}
             roster={activeRoster}
+            events={monthEvents}
             day={detailDay}
             todayDay={todayDay}
             theme={theme}
@@ -750,6 +1009,26 @@ export function App() {
             }}
             onRequestSwap={handleRequestSwap}
             onToggleLeave={handleToggleLeave}
+            onAddEvent={handleOpenAddEvent}
+            onEditEvent={handleOpenEditEvent}
+            onDeleteEvent={handleDeleteEvent}
+          />
+
+          <EventSheet
+            open={eventSheetOpen}
+            roster={activeRoster}
+            events={monthEvents}
+            activeDepartment={activeDepartment}
+            initialDay={eventSheetDay}
+            editingEvent={editingEvent}
+            theme={theme}
+            createdByName={ownerMember?.shortName ?? deviceOwner?.shortName}
+            onClose={() => {
+              setEventSheetOpen(false)
+              setEditingEvent(null)
+            }}
+            onSaveEvent={handleSaveEvent}
+            onDeleteEvent={handleDeleteEvent}
           />
 
           <LeaveSheet
@@ -796,6 +1075,12 @@ export function App() {
         currentOwner={deviceOwner}
         isFirstTime={isFirstOnboarding}
         fontScale={fontScale}
+        firebaseUrl={firebaseUrl}
+        syncStatus={syncStatus}
+        lastSyncedAt={lastSyncedAt}
+        onConnectFirebase={handleConnectFirebase}
+        onDisconnectFirebase={handleDisconnectFirebase}
+        onManualSync={handleManualSync}
         onSelectDepartment={handleSelectDepartment}
         onOpenUploadForDepartment={() => setUploadOpen(true)}
         onChangeFontScale={setFontScale}

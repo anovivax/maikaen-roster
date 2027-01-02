@@ -1,23 +1,30 @@
 import React from 'react'
 import {
   ArrowLeftRight,
+  CalendarClock,
   ChevronLeft,
   ChevronRight,
   Clock,
   CalendarOff,
   Lock,
+  MapPin,
+  Pencil,
+  Plus,
   Sparkles,
+  Trash2,
   Umbrella,
 } from 'lucide-react'
-import type { MonthlyRoster, ThemeMode } from '../types/roster'
+import type { CalendarEvent, MonthlyRoster, ThemeMode } from '../types/roster'
 import { THAI_WEEKDAYS_FULL, isTokenSwappable } from '../utils/rosterParser'
 import { BottomSheet } from './BottomSheet'
+import { getEventCategoryMeta } from './EventSheet'
 import { ShiftBadge } from './ShiftBadge'
 import type { SwapPrefill } from './SwapSheet'
 
 interface DayDetailSheetProps {
   open: boolean
   roster: MonthlyRoster
+  events: CalendarEvent[]
   day: number | null
   todayDay: number | null
   theme: ThemeMode
@@ -25,11 +32,15 @@ interface DayDetailSheetProps {
   onChangeDay: (day: number) => void
   onRequestSwap: (prefill: SwapPrefill) => void
   onToggleLeave: (staffId: string, day: number, reason?: string) => void
+  onAddEvent: (day: number) => void
+  onEditEvent: (event: CalendarEvent) => void
+  onDeleteEvent: (eventId: string) => void
 }
 
 export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
   open,
   roster,
+  events,
   day,
   todayDay,
   theme,
@@ -37,9 +48,14 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
   onChangeDay,
   onRequestSwap,
   onToggleLeave,
+  onAddEvent,
+  onEditEvent,
+  onDeleteEvent,
 }) => {
+  const isDark = theme === 'dark'
   const activeDay = day ?? 1
   const dh = roster.dayHeaders.find((d) => d.day === activeDay)
+  const dayEvents = events.filter((e) => e.day === activeDay)
   const working = roster.staff
     .map((member) => ({ member, entry: member.days[activeDay] }))
     .filter((x) => x.entry && !x.entry.isOff)
@@ -80,6 +96,133 @@ export const DayDetailSheet: React.FC<DayDetailSheetProps> = ({
       }
     >
       <div className="space-y-4">
+        {/* Meetings & Events for this Day */}
+        <div>
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <div
+              className="text-xs font-bold uppercase tracking-wide flex items-center gap-1.5"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              <CalendarClock className="w-3.5 h-3.5 text-violet-500" />
+              ประชุม / อีเวนต์ ({dayEvents.length})
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onClose()
+                onAddEvent(activeDay)
+              }}
+              className="inline-flex items-center gap-1 text-[0.7rem] font-semibold px-2.5 py-1 rounded-full cursor-pointer active:scale-95 transition"
+              style={{
+                background: isDark ? 'rgba(139, 92, 246, 0.2)' : '#F3E8FF',
+                color: isDark ? '#C4B5FD' : '#6D28D9',
+              }}
+            >
+              <Plus className="w-3 h-3" />
+              เพิ่มประชุม
+            </button>
+          </div>
+
+          {dayEvents.length > 0 && (
+            <div className="space-y-2 mb-1">
+              {dayEvents.map((ev) => {
+                const meta = getEventCategoryMeta(ev.category)
+                return (
+                  <div
+                    key={ev.id}
+                    className="rounded-[18px] p-3 space-y-2"
+                    style={{
+                      background: isDark ? meta.bgDark : meta.bg,
+                      border: `1px solid ${isDark ? meta.borderDark : meta.border}`,
+                    }}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className="text-[0.6875rem] font-bold"
+                            style={{ color: isDark ? meta.textDark : meta.text }}
+                          >
+                            {meta.label}
+                          </span>
+                          {ev.scope === 'all' && (
+                            <span
+                              className="text-[0.65rem] font-semibold px-1.5 py-[1px] rounded-full"
+                              style={{
+                                background: isDark
+                                  ? 'rgba(255,255,255,0.12)'
+                                  : 'rgba(255,255,255,0.8)',
+                                color: isDark ? meta.textDark : meta.text,
+                              }}
+                            >
+                              ทั้ง 2 แผนก
+                            </span>
+                          )}
+                        </div>
+                        <div
+                          className="text-sm font-bold leading-snug"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          {ev.title}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          aria-label="แก้ไข"
+                          onClick={() => {
+                            onClose()
+                            onEditEvent(ev)
+                          }}
+                          className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer active:scale-90 transition"
+                          style={{
+                            background: isDark
+                              ? 'rgba(255,255,255,0.12)'
+                              : 'rgba(255,255,255,0.85)',
+                            color: 'var(--text-primary)',
+                          }}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="ลบ"
+                          onClick={() => onDeleteEvent(ev.id)}
+                          className="w-7 h-7 rounded-full flex items-center justify-center cursor-pointer active:scale-90 transition"
+                          style={{
+                            background: 'rgba(244, 63, 94, 0.16)',
+                            color: '#E11D48',
+                          }}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                    {(ev.timeRange || ev.location || ev.note) && (
+                      <div
+                        className="text-xs flex flex-wrap items-center gap-x-3 gap-y-1"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        {ev.timeRange && (
+                          <span className="inline-flex items-center gap-1 tabular-nums">
+                            <Clock className="w-3 h-3" /> {ev.timeRange}
+                          </span>
+                        )}
+                        {ev.location && (
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="w-3 h-3" /> {ev.location}
+                          </span>
+                        )}
+                        {ev.note && <span className="w-full">{ev.note}</span>}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+
         {/* Working / Leave Staff */}
         <div>
           <div

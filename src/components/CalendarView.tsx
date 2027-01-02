@@ -2,8 +2,10 @@ import React from 'react'
 import { motion } from 'framer-motion'
 import {
   ArrowLeftRight,
+  CalendarClock,
   ChevronLeft,
   ChevronRight,
+  MapPin,
   Sparkles,
   Clock,
   CalendarOff,
@@ -11,6 +13,7 @@ import {
   Umbrella,
 } from 'lucide-react'
 import type {
+  CalendarEvent,
   FontScaleMode,
   MonthlyRoster,
   StaffMember,
@@ -22,11 +25,13 @@ import {
   getShiftStyle,
   isTokenSwappable,
 } from '../utils/rosterParser'
+import { getEventCategoryMeta } from './EventSheet'
 import { ShiftBadge } from './ShiftBadge'
 import type { SwapPrefill } from './SwapSheet'
 
 interface CalendarViewProps {
   roster: MonthlyRoster
+  events: CalendarEvent[]
   selectedStaffId: string | null
   selectedDay: number
   todayDay: number | null
@@ -36,10 +41,13 @@ interface CalendarViewProps {
   onOpenDayDetail: (day: number) => void
   onRequestSwap?: (prefill: SwapPrefill) => void
   onOpenLeaveManager?: () => void
+  onOpenAddEvent?: (day: number) => void
+  onEditEvent?: (event: CalendarEvent) => void
 }
 
 export const CalendarView: React.FC<CalendarViewProps> = ({
   roster,
+  events,
   selectedStaffId,
   selectedDay,
   todayDay,
@@ -49,8 +57,18 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   onOpenDayDetail,
   onRequestSwap,
   onOpenLeaveManager,
+  onOpenAddEvent,
+  onEditEvent,
 }) => {
   const isScrollable = fontScale !== 'auto'
+  const isDark = theme === 'dark'
+  const eventsByDay = new Map<number, CalendarEvent[]>()
+  for (const ev of events) {
+    const list = eventsByDay.get(ev.day) ?? []
+    list.push(ev)
+    eventsByDay.set(ev.day, list)
+  }
+  const selectedDayEvents = eventsByDay.get(selectedDay) ?? []
   const selectedStaff: StaffMember | undefined = selectedStaffId
     ? roster.staff.find((s) => s.id === selectedStaffId)
     : undefined
@@ -158,6 +176,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 const hasAnyLeave = selectedStaff
                   ? Boolean(memberEntry?.hasLeave)
                   : staffWorkingThisDay.some((s) => s.days[dh.day]?.hasLeave)
+                const dayEvents = eventsByDay.get(dh.day) ?? []
+                const firstEventMeta =
+                  dayEvents.length > 0 ? getEventCategoryMeta(dayEvents[0].category) : null
 
                 return (
                   <motion.button
@@ -206,6 +227,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       >
                         {dh.day}
                       </span>
+                      {firstEventMeta && (
+                        <span
+                          className="absolute left-0.5 top-0.5 w-2 h-2 rounded-full ring-1 ring-white dark:ring-black/40"
+                          style={{ background: firstEventMeta.dot }}
+                          title={`มี ${dayEvents.length} ประชุม/อีเวนต์`}
+                        />
+                      )}
                       {hasAnyLeave && !selectedStaff && (
                         <span
                           className="absolute right-0.5 top-0.5 w-1.5 h-1.5 rounded-full"
@@ -342,20 +370,42 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               <span>ลา [ล]</span>
             </span>
           )}
-          {onOpenLeaveManager && (
-            <button
-              type="button"
-              onClick={onOpenLeaveManager}
-              className="ml-auto inline-flex items-center gap-1 text-[0.7rem] font-semibold px-2.5 py-1 rounded-full cursor-pointer active:scale-95 transition"
-              style={{
-                background: 'rgba(244, 63, 94, 0.12)',
-                color: theme === 'dark' ? '#FDA4AF' : '#BE123C',
-              }}
-            >
-              <Umbrella className="w-3 h-3" />
-              <span>เพิ่มวันลา</span>
-            </button>
+          {events.length > 0 && (
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-[#7C3AED] shrink-0" />
+              <span>ประชุม/อีเวนต์</span>
+            </span>
           )}
+          <div className="w-full flex items-center justify-end gap-1.5 pt-1.5">
+            {onOpenAddEvent && (
+              <button
+                type="button"
+                onClick={() => onOpenAddEvent(selectedDay)}
+                className="inline-flex items-center gap-1 text-[0.7rem] font-semibold px-2.5 py-1 rounded-full cursor-pointer active:scale-95 transition"
+                style={{
+                  background: isDark ? 'rgba(139, 92, 246, 0.2)' : '#F3E8FF',
+                  color: isDark ? '#C4B5FD' : '#6D28D9',
+                }}
+              >
+                <CalendarClock className="w-3 h-3" />
+                <span>+ ประชุม</span>
+              </button>
+            )}
+            {onOpenLeaveManager && (
+              <button
+                type="button"
+                onClick={onOpenLeaveManager}
+                className="inline-flex items-center gap-1 text-[0.7rem] font-semibold px-2.5 py-1 rounded-full cursor-pointer active:scale-95 transition"
+                style={{
+                  background: 'rgba(244, 63, 94, 0.12)',
+                  color: theme === 'dark' ? '#FDA4AF' : '#BE123C',
+                }}
+              >
+                <Umbrella className="w-3 h-3" />
+                <span>เพิ่มวันลา</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -421,6 +471,72 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Selected Day Meetings / Events */}
+        {selectedDayEvents.length > 0 && (
+          <div className="space-y-1.5 mb-3">
+            {selectedDayEvents.map((ev) => {
+              const meta = getEventCategoryMeta(ev.category)
+              return (
+                <button
+                  key={ev.id}
+                  type="button"
+                  onClick={() => (onEditEvent ? onEditEvent(ev) : onOpenDayDetail(selectedDay))}
+                  className="w-full text-left rounded-[16px] px-3 py-2.5 flex items-start justify-between gap-2 cursor-pointer active:scale-[0.99] transition"
+                  style={{
+                    background: isDark ? meta.bgDark : meta.bg,
+                    border: `1px solid ${isDark ? meta.borderDark : meta.border}`,
+                  }}
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span
+                        className="text-[0.6875rem] font-bold"
+                        style={{ color: isDark ? meta.textDark : meta.text }}
+                      >
+                        {meta.label}
+                      </span>
+                      {ev.scope === 'all' && (
+                        <span
+                          className="text-[0.65rem] font-semibold px-1.5 py-[1px] rounded-full"
+                          style={{
+                            background: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.75)',
+                            color: isDark ? meta.textDark : meta.text,
+                          }}
+                        >
+                          ทั้ง 2 แผนก
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      className="text-[0.8125rem] font-bold leading-snug"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      {ev.title}
+                    </div>
+                    {(ev.timeRange || ev.location) && (
+                      <div
+                        className="text-[0.7rem] flex flex-wrap items-center gap-x-2.5 gap-y-0.5"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        {ev.timeRange && (
+                          <span className="inline-flex items-center gap-1 tabular-nums">
+                            <Clock className="w-3 h-3" /> {ev.timeRange}
+                          </span>
+                        )}
+                        {ev.location && (
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="w-3 h-3" /> {ev.location}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        )}
 
         {/* Active Duty List */}
         {workingToday.length > 0 ? (

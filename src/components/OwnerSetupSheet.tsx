@@ -1,9 +1,12 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import {
   Activity,
   Check,
+  Cloud,
+  CloudOff,
   FlaskConical,
+  RefreshCw,
   Sparkles,
   Type,
   Upload,
@@ -15,6 +18,7 @@ import {
   type DeviceOwner,
   type FontScaleMode,
   type StaffMember,
+  type SyncStatus,
 } from '../types/roster'
 import { BottomSheet } from './BottomSheet'
 
@@ -26,6 +30,12 @@ interface OwnerSetupSheetProps {
   currentOwner: DeviceOwner | null
   isFirstTime: boolean
   fontScale: FontScaleMode
+  firebaseUrl: string
+  syncStatus: SyncStatus
+  lastSyncedAt: string | null
+  onConnectFirebase: (url: string) => Promise<void>
+  onDisconnectFirebase: () => void
+  onManualSync: () => Promise<void>
   onSelectDepartment: (dept: DepartmentId) => void
   onOpenUploadForDepartment: () => void
   onChangeFontScale: (scale: FontScaleMode) => void
@@ -47,6 +57,12 @@ export const OwnerSetupSheet: React.FC<OwnerSetupSheetProps> = ({
   currentOwner,
   isFirstTime,
   fontScale,
+  firebaseUrl,
+  syncStatus,
+  lastSyncedAt,
+  onConnectFirebase,
+  onDisconnectFirebase,
+  onManualSync,
   onSelectDepartment,
   onOpenUploadForDepartment,
   onChangeFontScale,
@@ -55,6 +71,28 @@ export const OwnerSetupSheet: React.FC<OwnerSetupSheetProps> = ({
 }) => {
   const activeDeptInfo =
     DEPARTMENTS.find((d) => d.id === activeDepartment) ?? DEPARTMENTS[0]
+  const [urlDraft, setUrlDraft] = useState(firebaseUrl)
+  const [cloudError, setCloudError] = useState<string | null>(null)
+  const [connecting, setConnecting] = useState(false)
+
+  useEffect(() => {
+    if (open) {
+      setUrlDraft(firebaseUrl)
+      setCloudError(null)
+    }
+  }, [open, firebaseUrl])
+
+  const handleConnect = async () => {
+    setCloudError(null)
+    setConnecting(true)
+    try {
+      await onConnectFirebase(urlDraft)
+    } catch (err) {
+      setCloudError(err instanceof Error ? err.message : 'เชื่อมต่อไม่สำเร็จ')
+    } finally {
+      setConnecting(false)
+    }
+  }
 
   return (
     <BottomSheet
@@ -178,6 +216,133 @@ export const OwnerSetupSheet: React.FC<OwnerSetupSheetProps> = ({
               )
             })}
           </div>
+        </section>
+
+        {/* Cloud Sync (Firebase Realtime Database) */}
+        <section
+          className="rounded-[18px] p-3 space-y-2.5"
+          style={{
+            background: 'var(--bg-surface-soft)',
+            border: '1px solid var(--border-hairline)',
+          }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-sm font-bold">
+              {firebaseUrl ? (
+                <Cloud className="w-4 h-4 text-emerald-500 shrink-0" />
+              ) : (
+                <CloudOff className="w-4 h-4 shrink-0" style={{ color: 'var(--text-tertiary)' }} />
+              )}
+              <span>ซิงก์ข้อมูลข้ามเครื่อง (Firebase)</span>
+            </div>
+            <span
+              className="text-[0.6875rem] font-bold px-2 py-0.5 rounded-full shrink-0"
+              style={
+                firebaseUrl
+                  ? syncStatus === 'error'
+                    ? { background: 'rgba(244,63,94,0.14)', color: '#E11D48' }
+                    : syncStatus === 'syncing'
+                      ? { background: 'rgba(14,165,233,0.14)', color: '#0284C7' }
+                      : { background: 'rgba(16,185,129,0.16)', color: '#059669' }
+                  : { background: 'var(--bg-surface)', color: 'var(--text-tertiary)' }
+              }
+            >
+              {firebaseUrl
+                ? syncStatus === 'error'
+                  ? 'ซิงก์พลาด'
+                  : syncStatus === 'syncing'
+                    ? 'กำลังซิงก์...'
+                    : 'เชื่อมต่อแล้ว'
+                : 'เฉพาะเครื่องนี้'}
+            </span>
+          </div>
+
+          <p className="text-xs leading-snug" style={{ color: 'var(--text-secondary)' }}>
+            เมื่อเชื่อมแล้ว ใครอัพโหลดตารางเวร / เพิ่มประชุม / แลกเวร / แจ้งลา คนอื่นกดรีเฟรชจะเห็นเหมือนกันทุกเครื่อง
+          </p>
+
+          {firebaseUrl ? (
+            <div className="space-y-2">
+              <div
+                className="text-[0.7rem] rounded-[12px] px-2.5 py-2 truncate font-mono"
+                style={{
+                  background: 'var(--bg-surface)',
+                  color: 'var(--text-secondary)',
+                  border: '1px solid var(--border-hairline)',
+                }}
+              >
+                {firebaseUrl}
+              </div>
+              {lastSyncedAt && (
+                <div className="text-[0.6875rem]" style={{ color: 'var(--text-tertiary)' }}>
+                  ซิงก์ล่าสุด:{' '}
+                  {new Date(lastSyncedAt).toLocaleTimeString('th-TH', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                  })}
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={syncStatus === 'syncing'}
+                  onClick={() => void onManualSync()}
+                  className="flex-1 py-2 px-3 rounded-[12px] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 transition disabled:opacity-50"
+                  style={{
+                    background: 'var(--text-primary)',
+                    color: 'var(--bg-surface)',
+                  }}
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
+                  รีเฟรชจากคลาวด์
+                </button>
+                <button
+                  type="button"
+                  onClick={onDisconnectFirebase}
+                  className="py-2 px-3 rounded-[12px] text-xs font-semibold cursor-pointer active:scale-95 transition"
+                  style={{
+                    background: 'rgba(244, 63, 94, 0.12)',
+                    color: '#E11D48',
+                  }}
+                >
+                  ตัดเชื่อมต่อ
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <input
+                type="url"
+                value={urlDraft}
+                onChange={(e) => {
+                  setUrlDraft(e.target.value)
+                  setCloudError(null)
+                }}
+                placeholder="https://xxx-default-rtdb.firebasedatabase.app"
+                className="w-full rounded-[12px] px-3 py-2 text-xs outline-none font-mono"
+                style={{
+                  background: 'var(--bg-surface)',
+                  color: 'var(--text-primary)',
+                  border: '1px solid var(--border-hairline)',
+                }}
+              />
+              {cloudError && (
+                <div className="text-xs text-rose-600">{cloudError}</div>
+              )}
+              <button
+                type="button"
+                disabled={!urlDraft.trim() || connecting}
+                onClick={() => void handleConnect()}
+                className="w-full py-2.5 rounded-[12px] text-xs font-bold text-white cursor-pointer active:scale-95 transition disabled:opacity-45"
+                style={{
+                  background: 'linear-gradient(135deg, #0EA5E9 0%, #0284C7 100%)',
+                }}
+              >
+                {connecting ? 'กำลังเชื่อมต่อ...' : 'เชื่อมต่อและซิงก์ข้อมูล'}
+              </button>
+            </div>
+          )}
         </section>
 
         {/* Staff Selection for Chosen Department */}
